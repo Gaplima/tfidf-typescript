@@ -10,6 +10,10 @@ const loader = new FileLoader();
 const calculator = new TfIdfCalculator();
 const documents = loader.loadDocuments("./docs");
 
+const sharedBuffer = new SharedArrayBuffer(4);
+const controlFlag = new Int32Array(sharedBuffer);
+controlFlag[0] = 1;
+
 const processedDocuments: {
     name: string;
     tokens: string[];
@@ -24,7 +28,7 @@ for (const document of documents) {
         path.join(__dirname, "workers/tfWorker.js")
     );
 
-    worker.postMessage(document);
+    worker.postMessage({document, sharedBuffer});
 
     worker.on("message", (result) => {
 
@@ -54,6 +58,11 @@ for (const document of documents) {
             console.error(`Worker finalizado com código ${code}`);
         }
     });
+
+    setTimeout(() => {
+        console.log("\nCancelando processamento...");
+        Atomics.store(controlFlag, 0, 0);
+    }, 1000000);
 }
 
 
