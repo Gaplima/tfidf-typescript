@@ -1,33 +1,82 @@
+import path from "path";
+import { Worker } from "worker_threads";
+
 import { FileLoader } from "./util/FileLoader";
-import { Tokenizer } from "./service/Tokenizer";
+import { Document } from "./model/Document";
 import { TfIdfCalculator } from "./service/TfIdfCalculator";
 
+
 const loader = new FileLoader();
-const tokenizer = new Tokenizer();
 const calculator = new TfIdfCalculator();
-
-
 const documents = loader.loadDocuments("./docs");
 
-for (const doc of documents) {
-    doc.tokens = tokenizer.tokenize(doc.content);
+const processedDocuments: {
+    name: string;
+    tokens: string[];
+    tf: Map<string, number>;
+}[] = [];
+
+let completedWorkers = 0;
+
+for (const document of documents) {
+
+    const worker = new Worker(
+        path.join(__dirname, "workers/tfWorker.js")
+    );
+
+    worker.postMessage(document);
+
+    worker.on("message", (result) => {
+
+        processedDocuments.push({
+            name: result.name,
+            tokens: result.tokens,
+            tf: new Map(
+                Object.entries(result.tf)
+            )
+        });
+
+        completedWorkers++;
+
+        if (completedWorkers === documents.length) {
+
+            finalizeTFIDF();
+        }
+    });
+
+    worker.on("error", (err) => {
+        console.error(err);
+    });
+
+    worker.on("exit", (code) => {
+
+        if (code !== 0) {
+            console.error(`Worker finalizado com código ${code}`);
+        }
+    });
 }
 
 
-const idf = calculator.calculateIDF(documents);
+function finalizeTFIDF() {
 
-for (const doc of documents) {
 
-    const tf = calculator.calculateTF(doc.tokens);
+    const docs: Document[] = processedDocuments.map(p => {
+        const doc = new Document(p.name,"");
+        doc.tokens = p.tokens;
+        return doc;
+    });
 
-    const tfidf = calculator.calculateTFIDF(tf, idf);
+    const idf = calculator.calculateIDF(docs);
 
-    console.log(`\nDocumento: ${doc.name}`);
+    for (const doc of processedDocuments) {
 
-    for (const [word, score] of tfidf.entries()) {
+        const tfidf = calculator.calculateTFIDF(doc.tf, idf);
 
-        console.log(
-            `${word}: ${score.toFixed(4)}`
-        );
+        console.log(`\nDocumento: ${doc.name}`);
+
+        for (const [word, score] of tfidf.entries()) {
+
+            console.log(`${word}: ${score.toFixed(4)}`);
+        }
     }
 }
