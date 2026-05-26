@@ -10,9 +10,33 @@ const loader = new FileLoader();
 const calculator = new TfIdfCalculator();
 const documents = loader.loadDocuments("./docs");
 
-const sharedBuffer = new SharedArrayBuffer(4);
+const sharedBuffer = new SharedArrayBuffer(4 * 4);
+const sharedState = new Int32Array(sharedBuffer);
 const controlFlag = new Int32Array(sharedBuffer);
 controlFlag[0] = 1;
+
+const RUNNING = 0;
+const DOCUMENTS = 1;
+const TOKENS = 2;
+const ERRORS = 3;
+
+Atomics.store(sharedState, RUNNING, 1);
+Atomics.store(sharedState, DOCUMENTS, 0);
+Atomics.store(sharedState, TOKENS, 0);
+Atomics.store(sharedState, ERRORS, 0);
+
+const statsInterval = setInterval(() => {
+
+    const documents = Atomics.load(sharedState,DOCUMENTS);
+    const tokens = Atomics.load(sharedState,TOKENS);
+    const errors = Atomics.load(sharedState,ERRORS);
+
+    console.log("\nESTATÍSTICAS");
+    console.log(`Documentos processados: ${documents}`);
+    console.log(`Tokens processados: ${tokens}`);
+    console.log(`Erros: ${errors}`);
+
+}, 1000);
 
 const processedDocuments: {
     name: string;
@@ -65,6 +89,7 @@ for (const document of documents) {
     }, 1000000);
 }
 
+clearInterval(statsInterval);
 
 function finalizeTFIDF() {
 

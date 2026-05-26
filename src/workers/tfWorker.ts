@@ -6,28 +6,52 @@ const tokenizer = new Tokenizer();
 
 const calculator = new TfIdfCalculator();
 
+const RUNNING = 0;
+const DOCUMENTS = 1;
+const TOKENS = 2;
+const ERRORS = 3;
+
 parentPort?.on("message", (data) => {
     const { document, sharedBuffer } = data;
-    const controlFlag = new Int32Array(sharedBuffer);
+    const sharedState = new Int32Array(sharedBuffer);
 
-    for (let i = 0; i < 10_000_000; i++) {
-        const running = Atomics.load(controlFlag, 0);
+    try{
+        for (let i = 0; i < 10_000_000; i++) {
+            const running = Atomics.load(sharedState, RUNNING);
 
-        if (running === 0) {
-            console.log(`Worker ${document.name} cancelado`);
-            return;
+            if (running === 0) {
+                console.log(`Worker ${document.name} cancelado`);
+                return;
+            }
         }
+
+        const tokens = tokenizer.tokenize(document.content);
+
+        const tf = calculator.calculateTF(tokens);
+
+        Atomics.add(
+            sharedState,
+            DOCUMENTS,
+            1
+        );
+
+        Atomics.add(
+            sharedState,
+            TOKENS,
+            tokens.length
+        );
+        
+        parentPort?.postMessage({
+            name: document.name,
+            tokens,
+            tf: Object.fromEntries(tf)
+        });
+    } catch (err) {
+        Atomics.add(
+            sharedState,
+            ERRORS,
+            1
+        );
+        console.error(err);
     }
-
-    const tokens = tokenizer.tokenize(
-        document.content
-    );
-
-    const tf = calculator.calculateTF(tokens);
-
-    parentPort?.postMessage({
-        name: document.name,
-        tokens,
-        tf: Object.fromEntries(tf)
-    });
 });
