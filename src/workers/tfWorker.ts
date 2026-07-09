@@ -13,7 +13,13 @@ const ERRORS = 3;
 
 parentPort?.on("message", (data) => {
     const { document, sharedBuffer } = data;
+    console.log(`Worker recebeu ${document.name}`);
     const sharedState = new Int32Array(sharedBuffer);
+
+    console.log(
+        "RUNNING =",
+        Atomics.load(sharedState, RUNNING)
+    );
 
     try{
         for (let i = 0; i < 10_000_000; i++) {
