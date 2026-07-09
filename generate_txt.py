@@ -1,7 +1,7 @@
 import random
 
 FILE_NAME = "nfc_west.txt"
-TARGET_SIZE_MB = 100
+TARGET_SIZE_MB = 50
 
 WORDS = [
 "ArizonaCardinals",
