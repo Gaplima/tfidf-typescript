@@ -31,3 +31,4 @@ bin/
 *.txt
 *.zip
 node_modules/
+docs/

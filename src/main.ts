@@ -1,13 +1,15 @@
 import { FileLoader } from "./util/FileLoader";
 import { Tokenizer } from "./service/Tokenizer";
 import { TfIdfCalculator } from "./service/TfIdfCalculator";
+import { performance } from "perf_hooks";
 
+const start = performance.now();
 const loader = new FileLoader();
 const tokenizer = new Tokenizer();
 const calculator = new TfIdfCalculator();
 
 
-const documents = loader.loadDocuments("./docs");
+const documents = loader.loadDocuments("./docs/d3");
 
 for (const doc of documents) {
     doc.tokens = tokenizer.tokenize(doc.content);
@@ -31,3 +33,8 @@ for (const doc of documents) {
         );
     }
 }
+
+const end = performance.now();
+console.log(`Tempo: ${(end - start).toFixed(3)} ms`);
+const throughput = 300 / ((end - start) / 1000);
+console.log(`Throughput: ${throughput} MB/s`)
